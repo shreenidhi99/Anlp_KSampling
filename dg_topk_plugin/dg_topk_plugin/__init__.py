@@ -47,7 +47,8 @@ def register():
         _register_topk(k)
     # Diagnostics / fixes that also apply to stock vLLM (k = 0). All off unless their variable is set.
     if (os.environ.get("DG_STATS_DIR") or os.environ.get("DG_TP_SAFE_TILES") == "1"
-            or os.environ.get("DG_TILE_CACHED") == "1"):
+            or os.environ.get("DG_TILE_CACHED") == "1" or os.environ.get("DG_TILE_ALL") == "1"
+            or os.environ.get("DG_TILE_CONTIG") == "1"):
         _register_sampler_hooks(k)
 
 
@@ -135,7 +136,7 @@ def _register_topk(k):
                 # the local top-k rows) / (V - k); the all-reduce below adds the other ranks' shards.
                 key = (table.data_ptr(), table.shape[0])
                 if _E_SUM.get("key") != key:
-                    _E_SUM.update(key=key, val=table.float().sum(0))
+                    _E_SUM.update(key=key, val=table.sum(0, dtype=torch.float32))   # fp32 sum, no fp32 copy of the table
                 rows = F.embedding_bag(lidx, table, per_sample_weights=local.to(table.dtype), mode="sum").view(n, W, -1)
                 share = (probs.tail / max(probs.vocab - kk, 1)).unsqueeze(-1)
                 soft = soft + (share * (_E_SUM["val"] - rows.float())).to(soft.dtype)
@@ -209,8 +210,72 @@ def _register_topk(k):
 # DG_TILE_CACHED=1    Count PyTorch's cached-but-unused memory as free when sizing tiles. cudaMemGetInfo reports
 #                     only memory PyTorch has not reserved, which inside a running server is ~0.5 GB, so vLLM's
 #                     budget rounds to ONE request per tile. Applies to stock too (a fix to vLLM, not to top-k).
+# DG_TILE_ALL=1       Top-k only: one sampler tile per canvas width holding every request (top-k keeps no
+#                     [rows, vocab] softmax, so vLLM's memory budget does not apply). Ignored for stock.
+# DG_STATS_EVENTS=1   Time the sampler call, the statistics kernel and the step with CUDA events (no GPU syncs, so
+#                     the server runs at full speed); totals and the request-steps they cover go in the stats file.
+# DG_TILE_CONTIG=1    Cut tiles only along runs of adjacent, full-width requests, which vLLM 0.31.0 slices from the
+#                     logits without copying. Its fixed-size tiles break whenever one request in a tile is not
+#                     adjacent or has a short canvas, and then copy the whole tile's logits (268 MB per request):
+#                     with large tiles that copy cost ~0.9 ms per request-step and 2.5+ GB of memory. Short-canvas
+#                     requests still need the padded copy; they go in their own tiles of at most DG_TILE_SHORT_MAX.
+#                     Tiles depend only on the batch, so every tensor-parallel rank cuts the same ones.
 # DG_CANVAS_STATS=1   Record how many denoising steps each canvas took before its commit (histogram in the
 #                     stats file; with DG_STATS_DIR). Shows whether some canvases run to the step cap.
+_TILE_COUNTS = {"contig_tiles": 0, "short_tiles": 0, "short_reqs": 0}
+
+
+def _contiguous_tiles(idx, valid_np, W, budget, short_max):
+    """Split one width run (decode indices `idx`, in vLLM's order) into tiles vLLM can slice without a copy:
+    consecutive indices, every request at full width W, at most `budget` requests. Requests with a short
+    canvas need the padded copy anyway and go into separate tiles of at most `short_max`."""
+    import numpy as np
+
+    full, short, cur = [], [], []
+    for i in idx.tolist():
+        if valid_np[i] < W:
+            short.append(i)
+            continue
+        if cur and (i != cur[-1] + 1 or len(cur) >= budget):
+            full.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        full.append(cur)
+    step = max(1, min(budget, short_max))
+    shorts = [short[j:j + step] for j in range(0, len(short), step)]
+    _TILE_COUNTS["contig_tiles"] += len(full)
+    _TILE_COUNTS["short_tiles"] += len(shorts)
+    _TILE_COUNTS["short_reqs"] += len(short)
+    return [np.asarray(t, dtype=idx.dtype) for t in full + shorts]
+
+
+def _patch_contiguous_tiles(dg, short_max):
+    """Re-define vLLM 0.31.0's DiffusionSampler.__call__ with its fixed-size tile loop replaced by
+    _contiguous_tiles. Source patch of two lines; refuses to run on any other version of that loop."""
+    import __future__
+    import re
+    import textwrap
+
+    if getattr(dg, "_dg_contig_patched", False):
+        return
+    src = textwrap.dedent(inspect.getsource(dg.DiffusionSampler.__call__))
+    pat = re.compile(r"^( +)for t0 in range\(run_start, run_end, budget\):\n"
+                     r" +sel_np = order\[t0 : min\(t0 \+ budget, run_end\)\]\n", re.M)
+    m = pat.search(src)
+    if m is None or len(pat.findall(src)) != 1:
+        raise RuntimeError("DG_TILE_CONTIG: vLLM's sampler tile loop is not the 0.31.0 one; refusing to patch")
+    ind = m.group(1)
+    src = src[:m.start()] + (f"{ind}for sel_np in _dg_contiguous_tiles(order[run_start:run_end], "
+                             f"valid_canvas_len_np, W, budget, {int(short_max)}):\n") + src[m.end():]
+    dg._dg_contiguous_tiles = _contiguous_tiles
+    code = compile(src, dg.__file__, "exec", flags=__future__.annotations.compiler_flag, dont_inherit=True)
+    ns = {}
+    exec(code, dg.__dict__, ns)
+    dg.DiffusionSampler.__call__ = ns["__call__"]
+    dg._dg_contig_patched = True
+
+
 def _register_sampler_hooks(k):
     import faulthandler
     import json
@@ -228,12 +293,34 @@ def _register_sampler_hooks(k):
     tile_cached = os.environ.get("DG_TILE_CACHED") == "1"
     canvas_stats = os.environ.get("DG_CANVAS_STATS") == "1"
     tile_x = float(os.environ.get("DG_TOPK_TILE_X", "1") or 1) if k > 0 else 1.0
+    tile_all = k > 0 and os.environ.get("DG_TILE_ALL") == "1"
+    tile_contig = os.environ.get("DG_TILE_CONTIG") == "1"
     out_dir = os.environ.get("DG_STATS_DIR") or None
     timing = out_dir is not None and os.environ.get("DG_STATS_TIMING") == "1"
+    events = out_dir is not None and os.environ.get("DG_STATS_EVENTS") == "1" and not timing
     GB = 2 ** 30
     S = dict(calls=0, decode_calls=0, tiles=0, req_steps=0, t_call=0.0, t_stats=0.0, t_step=0.0,
              peak_fwd_gb=0.0, peak_sampler_gb=0.0, sampler_extra_gb=0.0, epoch=None, canvas_steps={},
-             canvas_capped=0)
+             canvas_capped=0,
+             # DG_STATS_EVENTS: GPU time from CUDA events (no syncs), and the request-steps those events covered
+             ev_call_ms=0.0, ev_call_reqs=0, ev_stats_ms=0.0, ev_stats_reqs=0, ev_step_ms=0.0, ev_step_reqs=0)
+    pending = []                                  # (kind, start event, end event, request-steps) not yet resolved
+
+    def ev_pair():
+        a, b = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        a.record()
+        return a, b
+
+    def resolve_events():
+        # Fold in every event pair the GPU has finished; never blocks.
+        keep = []
+        for kind, a, b, n in pending:
+            if b.query():
+                S[f"ev_{kind}_ms"] += a.elapsed_time(b)
+                S[f"ev_{kind}_reqs"] += n
+            else:
+                keep.append((kind, a, b, n))
+        pending[:] = keep
     state = {"rank": None, "epoch_mtime": None, "stack_file": None}
 
     if out_dir:
@@ -260,10 +347,16 @@ def _register_sampler_hooks(k):
             S.update(peak_fwd_gb=0.0, peak_sampler_gb=0.0, sampler_extra_gb=0.0, epoch=m)
 
     def dump():
+        if events:
+            resolve_events()
         path = os.path.join(out_dir, f"stats_rank{rank()}.json")
         with open(path + ".tmp", "w") as f:
-            json.dump(dict(S, tile_fix=tile_fix, tile_x=tile_x, tile_cached=tile_cached, k=k, pid=os.getpid()), f)
+            json.dump(dict(S, tile_fix=tile_fix, tile_x=tile_x, tile_cached=tile_cached, tile_all=tile_all,
+                           tile_contig=tile_contig, events=events, k=k, pid=os.getpid(), **_TILE_COUNTS), f)
         os.replace(path + ".tmp", path)
+
+    if tile_contig:
+        _patch_contiguous_tiles(dg, short_max=int(os.environ.get("DG_TILE_SHORT_MAX", "4") or 4))
 
     orig_stats = dg.sample_row_stats
     orig_step = dg._compiled_sample_step
@@ -274,10 +367,15 @@ def _register_sampler_hooks(k):
             if timing:
                 torch.cuda.synchronize()
                 t = time.perf_counter()
+            elif events:
+                ea, eb = ev_pair()
             r = orig_stats(logits, temps, canvas_len, seed, probs_dtype)
             if timing:
                 torch.cuda.synchronize()
                 S["t_stats"] += time.perf_counter() - t
+            elif events:
+                eb.record()
+                pending.append(("stats", ea, eb, logits.shape[0] // canvas_len))
             S["tiles"] += 1
             S["req_steps"] += logits.shape[0] // canvas_len
             return r
@@ -286,7 +384,7 @@ def _register_sampler_hooks(k):
             sample_row_stats.register_warmup = orig_stats.register_warmup
         dg.sample_row_stats = sample_row_stats
 
-        if timing or canvas_stats:
+        if timing or events or canvas_stats:
             sig = inspect.signature(orig_step)
 
             @functools.wraps(orig_step)
@@ -304,16 +402,26 @@ def _register_sampler_hooks(k):
                 if timing:
                     torch.cuda.synchronize()
                     t = time.perf_counter()
+                elif events:
+                    ea, eb = ev_pair()
                 r = orig_step(*args, **kwargs)
                 if timing:
                     torch.cuda.synchronize()
                     S["t_step"] += time.perf_counter() - t
+                elif events:
+                    eb.record()
+                    pending.append(("step", ea, eb, int(args[0].shape[0]) if args else 0))
                 return r
             dg._compiled_sample_step = compiled_sample_step
 
     def __call__(self, logits, input_batch, draft_logits=None):
         restore = None
-        if tile_fix or tile_x != 1.0 or tile_cached:
+        if tile_all:
+            # Top-k keeps no [rows, vocab] softmax, so one tile can hold every request of a width. A constant,
+            # identical on every tensor-parallel rank, so the ranks also cut identical tiles (no deadlock).
+            restore = torch.accelerator.get_memory_info
+            torch.accelerator.get_memory_info = lambda *a, **kw: (1 << 50, 1 << 50)
+        elif tile_fix or tile_x != 1.0 or tile_cached:
             free, total = torch.accelerator.get_memory_info()
             if tile_cached:
                 free += torch.cuda.memory_reserved() - torch.cuda.memory_allocated()
@@ -333,9 +441,12 @@ def _register_sampler_hooks(k):
             torch.cuda.reset_peak_memory_stats()
             base = torch.cuda.memory_allocated()
             tiles0 = S["tiles"]
+            reqs0 = S["req_steps"]
             if timing:
                 torch.cuda.synchronize()
                 t0 = time.perf_counter()
+            elif events:
+                ca, cb = ev_pair()
         try:
             return orig_call(self, logits, input_batch, draft_logits)
         finally:
@@ -345,6 +456,9 @@ def _register_sampler_hooks(k):
                 if timing:
                     torch.cuda.synchronize()
                     S["t_call"] += time.perf_counter() - t0
+                elif events and S["req_steps"] > reqs0:          # decode calls only (prefill-only calls skip)
+                    cb.record()
+                    pending.append(("call", ca, cb, S["req_steps"] - reqs0))
                 peak = torch.cuda.max_memory_allocated()
                 S["peak_sampler_gb"] = max(S["peak_sampler_gb"], peak / GB)
                 S["sampler_extra_gb"] = max(S["sampler_extra_gb"], (peak - base) / GB)

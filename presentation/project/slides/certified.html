@@ -1,0 +1,18 @@
+<section id="certified">
+<p class="eyebrow">RESULTS · CORRECTNESS</p>
+<h2>Certified decisions match the full sampler exactly</h2>
+<div class="stat-row">
+<div class="stat"><p class="big">0 / 400</p><p class="big-label">commit and stop mismatches on real bf16 logits, at k = 16, 64, 256 and 1024 (math, code and chat prompts)</p></div>
+<div class="stat"><p class="big">&lt; 1%</p><p class="big-label">of slots need the full-vocabulary fallback in real generation (0.3–0.5% on GSM8K), with float64 bounds</p></div>
+<div class="stat"><p class="big">= stock</p><p class="big-label">GSM8K accuracy: 96.7% vs 96.7% (30 questions); 100% vs 98% with the tail-kept hint (50 questions)</p></div>
+</div>
+<div class="card" style="margin-top:56px; flex:none; background:#DCE6F0;"><h3>Exact, but not where the speed is</h3><p>Getting to zero took a numerics fix (float64 bounds, a −expm1 tail mass; float32 gave 8 wrong commits, and its padding sent ~10% of slots to the fallback). Speed on the Hugging Face pipeline is unchanged: at batch 1 the whole hint and sampler are at most ~12% of a step. The speed comes from the top-k hint inside vLLM.</p></div>
+<p class="foot">Notebooks 03, 04 (0 / 400 checks), 07 (fallback rate, accuracy) · Hugging Face diffusers pipeline, bf16</p>
+<aside>Open: "Approach 1 works: certified decisions match the full sampler exactly."
+• 0 mismatches in 400 checks on real logits, at k = 16, 64, 256 and 1024.
+• With float64 bounds, under 1% of positions need the full fallback (0.3-0.5% on GSM8K).
+• Accuracy equals stock.
+• It took a numerics fix: float32 bounds made 8 wrong commits in 400.
+• Honest point: no speed gain on the Hugging Face pipeline. At batch 1 the whole sampler is at most ~12% of a step. In vLLM the entropy already comes out of the same single pass, so there is nothing separate to skip. The speed comes from the hint.
+Transition: "So how fast is the hint kernel?"</aside>
+</section>

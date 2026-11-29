@@ -1,0 +1,75 @@
+:root {
+  --dark: #14213D;
+  --light: #F7F6F2;
+  --card: #ECEAE3;
+  --ink: #1F2A44;
+  --soft: #4A5568;
+  --muted: #6B7280;
+  --accent: #C2561A;
+  --blue: #2F6690;
+  --pale: #BFD3E6;
+}
+body { font-family: 'Inter', Arial, sans-serif; }
+section {
+  padding: 128px 128px 160px;
+  background: var(--light);
+  color: var(--ink);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+section.dark { background: var(--dark); color: var(--light); }
+h1 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1.05; color: var(--light); margin: 0; }
+h2 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 600; line-height: 1.1; color: var(--dark); margin: 0 0 48px; }
+section.dark h2 { color: var(--light); }
+h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 36px; font-weight: 600; line-height: 1.15; color: var(--dark); margin: 0; }
+section.dark h3 { color: var(--light); }
+p { font-size: 30px; line-height: 1.4; color: var(--soft); margin: 0; }
+section.dark p { color: var(--pale); }
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 3px; color: var(--accent); margin: 0 0 16px; }
+section.dark .eyebrow { color: #F0A46E; }
+.lead { font-size: 40px; line-height: 1.35; color: var(--ink); }
+section.dark .lead { color: var(--light); }
+.row { display: flex; gap: 40px; }
+.col { display: flex; flex-direction: column; gap: 24px; }
+.grow { flex: 1; }
+.card { flex: 1; background: var(--card); border-radius: 16px; padding: 36px; display: flex; flex-direction: column; gap: 14px; }
+section.dark .card { background: #1E2E52; }
+.card p { font-size: 26px; }
+.card .tag { font-size: 24px; font-weight: 600; color: var(--blue); }
+section.dark .card .tag { color: #F0A46E; }
+.big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 112px; font-weight: 700; line-height: 1; color: var(--accent); }
+section.dark .big { color: #F0A46E; }
+.big-label { font-size: 26px; color: var(--soft); }
+section.dark .big-label { color: var(--pale); }
+.foot { position: absolute; left: 128px; bottom: 64px; width: 1664px; font-size: 24px; color: var(--muted); margin: 0; }
+section.dark .foot { color: #8FA6C2; }
+table { width: 100%; font-size: 28px; color: var(--ink); font-family: 'Inter', Arial, sans-serif; }
+th { text-align: left; font-weight: 600; }
+tr.head { background: #DCE6F0; }
+tr.hi { background: #F6E3D6; }
+ul { margin: 0; padding-left: 36px; }
+li { font-size: 30px; line-height: 1.45; color: var(--soft); margin-bottom: 12px; }
+section.dark li { color: var(--pale); }
+.note { font-size: 26px; color: var(--muted); }
+.pill { font-size: 24px; font-weight: 600; color: var(--light); background: var(--blue); border-radius: 999px; padding: 6px 20px; align-self: flex-start; }
+.pill.orange { background: var(--accent); }
+.cover-meta { font-size: 30px; color: var(--pale); }
+.stat-row { display: flex; gap: 40px; }
+.stat { flex: 1; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--accent); padding-top: 24px; }
+section.dark .stat { border-top-color: #F0A46E; }
+.bar-wrap { display: flex; flex-direction: column; gap: 18px; }
+.bar-line { display: flex; align-items: center; gap: 24px; }
+.bar-name { width: 360px; font-size: 26px; color: var(--ink); }
+.bar { height: 44px; border-radius: 6px; background: var(--blue); }
+.bar.orange { background: var(--accent); }
+.bar-val { font-size: 26px; font-weight: 600; color: var(--ink); }
+.step { display: flex; flex-direction: column; gap: 10px; background: var(--card); border-radius: 14px; padding: 28px; flex: 1; }
+.step .num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 700; color: var(--accent); }
+.arrow { align-self: center; width: 56px; height: 28px; }
+.fade-in { animation: rise 600ms ease-out both; }
+.d1 { animation-delay: 120ms; }
+.d2 { animation-delay: 240ms; }
+.d3 { animation-delay: 360ms; }
+.d4 { animation-delay: 480ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }

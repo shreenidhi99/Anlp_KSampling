@@ -1,0 +1,21 @@
+<section id="kernel">
+<p class="eyebrow">IMPLEMENTATION</p>
+<h2>One fused Triton kernel reads each row of logits once</h2>
+<div class="row">
+<div class="card fade-in"><p class="tag">ONLINE SOFTMAX</p><h3>Exact entropy, no softmax written</h3><p>A running maximum, normalizer and entropy sum, rescaled when the maximum grows. Bit-identical argmax, sample and entropy to vLLM’s kernel.</p></div>
+<div class="card fade-in d1"><p class="tag">STREAMING TOP-64</p><h3>Top-k in the same pass</h3><p>64 int64 keys (value bits, then index). A block is searched only if it beats the 64th best; ties go to the lower index, like argmax.</p></div>
+<div class="card fade-in d2"><p class="tag">EXACT TOP-K SAMPLING</p><h3>No random number per logit</h3><p>Pick within the top 64, or from the tail with probability equal to the tail mass. The same distribution as the full softmax.</p></div>
+</div>
+<div class="row" style="margin-top:48px; align-items:center;">
+<p class="big">313 → 1,432</p>
+<p class="lead" style="width:900px;">GB/s reached by the statistics pass once the per-logit random numbers are gone (A100 peak about 1,555 GB/s)</p>
+</div>
+<p class="foot">Plugin for vLLM 0.31.0: dg_topk_plugin (kernel.py, __init__.py)</p>
+<aside>Open: "One Triton kernel reads each row of logits exactly once."
+• Online softmax: a running max, normalizer and entropy, so no softmax is ever written. Argmax, sample and entropy are identical to vLLM's.
+• Streaming top-64 in the same pass. Ties go to the lower index, like argmax; this mattered later.
+• Exact top-k sampling removes the per-logit random numbers.
+• Result: the statistics pass goes from 313 to 1,432 GB/s, close to the A100's ~1,555 GB/s peak.
+• Shipped as a vLLM plugin, dg_topk_plugin, with no fork of vLLM.
+Transition: "What we compare against."</aside>
+</section>

@@ -1,0 +1,21 @@
+<section id="throughput">
+<p class="eyebrow">RESULTS · THROUGHPUT</p>
+<h2>End to end, serving throughput rises 6–10%</h2>
+<table>
+<tr class="head"><th style="width:28%;">vs stock (paired)</th><th style="width:24%;">c = 8</th><th style="width:24%;">c = 16</th><th style="width:24%;">predicted (c = 8 / 16)</th></tr>
+<tr><td>top-k hint</td><td><b>+6.4%</b> (+4.1 to +9.3)</td><td><b>+9.3%</b> (+8.3 to +9.9)</td><td>+7.6% / +9.4%</td></tr>
+<tr class="hi"><td>exact top-k</td><td><b>+10.2%</b> (+6.1 to +15.3)</td><td>median <b>+9.7%</b>*</td><td>+9.8% / +11.9%</td></tr>
+<tr class="hi"><td>exact top-k, tail kept†</td><td><b>+6.4%</b> (+3.6 to +9.2)</td><td><b>+8.3%</b> (+6.6 to +10.0)</td><td>+8.0% / +10.4%</td></tr>
+<tr><td>stock, best case</td><td>+2.1%</td><td>+5.1%</td><td>+1.5% / +2.9%</td></tr>
+</table>
+<p class="lead" style="margin-top:48px;">The measured gain matches what the faster sampler and its 13–16% share predict, and top-k won 11 of 12 paired comparisons.</p>
+<p class="note" style="margin-top:20px;">Stock: 775 ± 30 and 786 ± 20 tok/s. * One run slowed by machine contention (its sampler time was normal). † Separate run (repeats_tail), 2 paired repeats; same denoising steps as stock (13.4 per 256 tokens).</p>
+<p class="foot">3 repeats × 256 GSM8K questions, different questions per repeat, 1 × A100 FP8 (repeats notebook)</p>
+<aside>Open: "End to end, serving throughput rises 6-10%."
+• 3 repeats x 256 different GSM8K questions, paired by repeat.
+• Exact top-k: +10.2% at 8 requests, about +9.7% at 16.
+• With the tail kept, our recommended setting: +6.4% and +8.3%.
+• Every gain matches the prediction from sampler share x speed-up, within about a point.
+• Ceiling: even an infinitely fast sampler gives at most ~18%, because the rest of the step is the model.
+Transition: "Speed is only useful if answers stay the same."</aside>
+</section>

@@ -1,0 +1,74 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-29T05:30:00Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Certified Adaptive Entropy Evaluation for Efficient Diffusion Language Model Inference",
+  "order": [
+    "cover",
+    "motivation",
+    "cost",
+    "related",
+    "data",
+    "approach1",
+    "approach2",
+    "kernel",
+    "baselines",
+    "setup",
+    "certified",
+    "isolation",
+    "fixes",
+    "vllmbug",
+    "inserver",
+    "profiler",
+    "throughput",
+    "accuracy",
+    "tailfix",
+    "conclusion"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Why DiffusionGemma’s sampler is worth optimizing",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "What others have done and the data we evaluate on",
+      "start": "related"
+    },
+    "s3": {
+      "description": "Our two approaches and the kernel that implements them",
+      "start": "approach1"
+    },
+    "s4": {
+      "description": "Baselines and how we measure",
+      "start": "baselines"
+    },
+    "s5": {
+      "description": "Results: correctness, speed, throughput and accuracy",
+      "start": "certified"
+    },
+    "s6": {
+      "description": "What we conclude and what comes next",
+      "start": "conclusion"
+    }
+  },
+  "faces": {
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap"
+    },
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap"
+    }
+  },
+  "designSystems": []
+}

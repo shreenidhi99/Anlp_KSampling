@@ -98,7 +98,7 @@ def row_stats(logits, temps, canvas_len, seed=0, probs_dtype=None, do_sample=Tru
 
 
 # ============================================================================ fused: vLLM's statistics + a running top-k
-# Order-preserving int keys: a float's bits mapped so that integer order = float order, then (key << 32) | index.
+# Order-preserving int keys: a float's bits mapped so that integer order = float order, then (key << 32) | (0xFFFFFFFF - index), so ties go to the lower index.
 _NEG_INF_KEY32 = (-8388608) ^ 0x7FFFFFFF          # key of -inf (bits 0xFF800000 as int32 = -8388608)
 NEG_KEY = _NEG_INF_KEY32 << 32                    # key of (-inf, index 0): below every real logit's key
 
@@ -163,11 +163,13 @@ def _row_stats_topk_kernel(
             best_noisy_idx = tl.where(take_n, start + noisy_idx, best_noisy_idx)
             best_noisy = tl.where(take_n, noisy_max, best_noisy)
 
-        # running top-K: only blocks whose max can enter the list
-        if block_max >= min_val:
+        # running top-K: only blocks whose max can enter the list. Ties go to the LOWER index (like argmax), so a
+        # later block whose max only equals the K-th best cannot enter: this skips it. With higher-index-wins,
+        # a row of equal values (vLLM's zeroed padding rows) re-entered the list in every block.
+        if block_max > min_val:
             bits = x.to(tl.int32, bitcast=True)
             k32 = tl.where(bits >= 0, bits, bits ^ 0x7FFFFFFF)
-            key = (k32.to(tl.int64) << 32) | offs.to(tl.int64)
+            key = (k32.to(tl.int64) << 32) | (0xFFFFFFFF - offs.to(tl.int64))   # lower index = larger key
             cand = tl.where(mask & (key > min_key), key, NEG_KEY)
             bkey = tl.max(cand, 0)
             while bkey > min_key:
@@ -187,7 +189,8 @@ def _row_stats_topk_kernel(
         tl.store(sample_ptr + row, best_idx)
     tl.store(entropy_ptr + row, tl.log(z) - s / z)
 
-    ti = (top & 0xFFFFFFFF).to(tl.int32)
+    ti = (0xFFFFFFFF - (top & 0xFFFFFFFF)).to(tl.int32)
+    ti = tl.where(top > NEG_KEY, ti, 0)                 # unfilled slots (weight 0) point at a valid row
     tk32 = (top >> 32).to(tl.int32)
     tbits = tl.where(tk32 >= 0, tk32, tk32 ^ 0x7FFFFFFF)
     tval = tbits.to(tl.float32, bitcast=True)

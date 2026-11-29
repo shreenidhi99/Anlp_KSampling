@@ -1,0 +1,16 @@
+<section id="related">
+<p class="eyebrow">LITERATURE REVIEW</p>
+<h2>Prior work speeds up diffusion LMs in three ways</h2>
+<div class="row">
+<div class="card fade-in"><p class="tag">LESS FORWARD COMPUTE</p><h3>Fast-dLLM · Streaming-dLLM · ES-dLLM</h3><p>Approximate KV cache and parallel decoding (up to 27.6× throughput); pruning suffix tokens; skipping tokens in early layers.</p></div>
+<div class="card fade-in d1"><p class="tag">FASTER DECISIONS</p><h3>Prophet · SchED</h3><p>Early exit from the confidence gap between top candidates; early stopping from an aggregated logit margin. Both heuristics.</p></div>
+<div class="card fade-in d2"><p class="tag">FASTER KERNELS</p><h3>FlashSampling</h3><p>Sampling fused into the matmul, up to 19% faster per token, but without the entropy and embedding sums diffusion decoding needs.</p></div>
+</div>
+<div class="card" style="margin-top:40px; flex:none; background:#DCE6F0;"><h3>The gap we target</h3><p>Nobody had made entropy evaluation and probability-weighted self-conditioning cheaper, or certified that cheaper decisions match the full-vocabulary ones.</p></div>
+<aside>Open: "Prior work speeds up diffusion LMs in three ways."
+• Less forward compute: Fast-dLLM (approximate KV cache, up to 27.6x), Streaming-dLLM, ES-dLLM.
+• Faster decisions: Prophet and SchED, which are confidence heuristics with no guarantee.
+• Faster kernels: FlashSampling fuses sampling into the matmul, but has no entropy or embedding sum.
+• Gap: nobody made entropy and self-conditioning cheaper, or proved cheaper decisions match the full ones.
+Transition: "Our data."</aside>
+</section>

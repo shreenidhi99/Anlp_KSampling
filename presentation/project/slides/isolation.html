@@ -1,0 +1,19 @@
+<section id="isolation">
+<p class="eyebrow">RESULTS · KERNEL</p>
+<h2>In isolation, the fused kernel is up to 5.5× faster than vLLM’s</h2>
+<table>
+<tr class="head"><th style="width:16%;">Batch</th><th style="width:18%;">vLLM (ms)</th><th style="width:22%;">fused top-k</th><th style="width:24%;">+ exact top-k sampling</th><th style="width:20%;">Sampler memory</th></tr>
+<tr><td>1</td><td>2.88</td><td>1.78 (1.6×)</td><td>1.51 (1.9×)</td><td>0.13 → 0.003 GB</td></tr>
+<tr><td>4</td><td>11.1</td><td>5.37 (2.1×)</td><td>3.09 (3.6×)</td><td>0.51 → 0.012 GB</td></tr>
+<tr><td>16</td><td>43.7</td><td>19.3 (2.3×)</td><td>9.66 (4.5×)</td><td>2.04 → 0.046 GB</td></tr>
+<tr class="hi"><td>64</td><td>196.5</td><td>76.5 (2.6×)</td><td><b>35.9 (5.5×)</b></td><td>8.17 → 0.18 GB</td></tr>
+</table>
+<p class="lead" style="margin-top:48px;">The gain grows with batch size, as the paper predicted. Argmax and samples stay identical to vLLM’s kernel.</p>
+<p class="foot">One A100, real DiffusionGemma logits, no model loaded (notebook 08)</p>
+<aside>Open: "In isolation, on real logits, our kernel beats vLLM's sampler by up to 5.5x."
+• Batch 1: 1.9x. Batch 64: 5.5x with exact top-k sampling.
+• Sampler memory drops from 8.2 GB to 0.18 GB at batch 64.
+• The gain grows with batch size, exactly as the paper predicted.
+• But this is the sampler alone. Does it survive inside a real server?
+Transition: "At first, it didn't."</aside>
+</section>

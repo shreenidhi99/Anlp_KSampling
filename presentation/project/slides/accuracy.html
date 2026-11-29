@@ -1,0 +1,16 @@
+<section id="accuracy">
+<p class="eyebrow">RESULTS · QUALITY</p>
+<h2>Answers stay the same; long answers occasionally fail to stop</h2>
+<div class="row">
+<div class="card"><p class="tag">GSM8K · 1,319 QUESTIONS</p><h3>No difference</h3><p>Stock 95.8%, top-k 96.1%, exact top-k 95.5%. Paired differences +0.2 and −0.4 points; any loss above 1.1 points ruled out.</p></div>
+<div class="card"><p class="tag">GPQA-DIAMOND · 198 × 3</p><h3>Same when answers finish</h3><p>On answers all configs finished: 64.1%, 64.1%, 64.8%. Overall 65.0% vs 62.0–62.5%, because 4–5% of top-k answers hit the 2,048-token limit (stock 0.5%).</p></div>
+</div>
+<div class="card" style="margin-top:40px; flex:none; background:#F6E3D6;"><h3>Cause and fix</h3><p>Renormalizing the hint to the top 64 drops the tail probability, making it slightly sharper. Keeping the tail in the hint fixes it: 65.3% on GPQA, with 6 cut-offs (next slide).</p></div>
+<p class="foot">Paper scores (thinking mode): GSM8K 96.3%, GPQA-Diamond 73.2%. Ours run without thinking mode, 1 × A100 FP8.</p>
+<aside>Open: "On math, nothing changes."
+• GSM8K full test: stock 95.8%, top-k 96.1%, exact top-k 95.5%. Any loss above 1.1 points is ruled out.
+• GPQA with the first hint: 62-62.5% vs stock 65%.
+• But on answers that all settings finished, accuracy is the same: about 64%.
+• The gap is answers that never stop: 24-28 hit the 2,048-token limit vs 3 for stock.
+Transition: "We found the cause and fixed it."</aside>
+</section>

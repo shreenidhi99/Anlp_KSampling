@@ -1,0 +1,17 @@
+<section id="motivation">
+<p class="eyebrow">MOTIVATION</p>
+<h2>DiffusionGemma writes 256 tokens at once, but pays for it at every step</h2>
+<div class="stat-row">
+<div class="stat fade-in"><p class="big">256 × 262k</p><p class="big-label">logits per request per denoising step: every slot scores the whole vocabulary</p></div>
+<div class="stat fade-in d1"><p class="big">24%</p><p class="big-label">of a denoising step is sampling: 3.06 of 12.63 ms (paper, 1 × H100, FP8, batch 1)</p></div>
+<div class="stat fade-in d2"><p class="big">~32</p><p class="big-label">concurrent requests: where autoregressive Gemma 4 with MTP overtakes it in throughput</p></div>
+</div>
+<p class="lead" style="margin-top:64px;">The paper names the fix but never tests it: “top-k truncation of the sampling step is expected to yield significant throughput gains at higher batch sizes.”</p>
+<p class="foot">Source: DiffusionGemma technical report (arXiv:2608.00146), Section 6</p>
+<aside>Open: "Diffusion writes many tokens at once, but every step scores the whole vocabulary at every position."
+• 256 positions x 262,144 tokens = 67 million logits per request per step.
+• The paper itself measures sampling at 3.06 of 12.63 ms, about 24% of a step, at batch 1.
+• Around 32 concurrent requests, autoregressive Gemma 4 with MTP overtakes diffusion in throughput.
+• The paper names top-k truncation as the fix but never tests it. That is our question.
+Transition: "Where does that sampler time actually go?"</aside>
+</section>

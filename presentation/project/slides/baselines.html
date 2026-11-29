@@ -1,0 +1,17 @@
+<section id="baselines">
+<p class="eyebrow">BASELINES</p>
+<h2>What we compare against</h2>
+<div class="row">
+<div class="card"><p class="tag">PRIMARY</p><h3>Stock DiffusionGemma</h3><p>Full-vocabulary sampler, entropy and self-conditioning. HF/diffusers for exactness checks, vLLM 0.31.0 for speed.</p></div>
+<div class="card"><p class="tag">FAIR SPEED BASELINE</p><h3>Stock, best case</h3><p>vLLM’s sampler with larger tiles (it counts cached memory as free), so stock is not slowed by a setting we fixed for ourselves.</p></div>
+<div class="card"><p class="tag">ABLATION</p><h3>No self-conditioning (z = 0)</h3><p>Cheapest per step. Accuracy fell from 98% to <b>78%</b> and steps per canvas rose from about 11 to <b>54</b> (GSM8K, 50 questions).</p></div>
+</div>
+<p class="lead" style="margin-top:48px;">The ablation settles one design question: self-conditioning cannot be dropped, so it has to be made cheaper.</p>
+<p class="note" style="margin-top:20px;">The autoregressive Gemma 4 comparison was an optional extension and was not run.</p>
+<aside>Open: "Three baselines."
+• Stock DiffusionGemma: Hugging Face for exactness checks, vLLM 0.31.0 for speed.
+• Stock best case: we give stock the same larger tiles we gave ourselves, so the comparison is fair.
+• Ablation, no self-conditioning: accuracy falls from 98% to 78% and steps per canvas go from about 11 to 54.
+• So the hint cannot be dropped. It has to be made cheaper.
+Transition: "How we measured."</aside>
+</section>

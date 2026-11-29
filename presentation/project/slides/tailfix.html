@@ -1,0 +1,32 @@
+<section id="tailfix">
+<p class="eyebrow">RESULTS · QUALITY FIX</p>
+<h2>Keeping the hint’s tail brings GPQA back to stock accuracy</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="col" style="width:820px;">
+<p class="note">Example slot: the top 64 tokens hold 90% of the probability, the other 262,080 hold 10%.</p>
+<div class="bar-wrap">
+<div class="bar-line"><span class="bar-name"><b>Stock</b><br>all 262,144</span><span class="bar" style="width:324px;"></span><span class="bar" style="width:36px; background:var(--pale);"></span></div>
+<div class="bar-line"><span class="bar-name"><b>Renorm</b><br>tail given to top 64</span><span class="bar orange" style="width:360px;"></span></div>
+<div class="bar-line"><span class="bar-name"><b>Tail kept</b><br>tail spread evenly</span><span class="bar" style="width:324px;"></span><span class="bar" style="width:36px; background:var(--pale);"></span></div>
+</div>
+<p style="margin-top:8px;">Renorm makes the hint look more confident than the model was, and long answers sometimes fail to stop. Keeping the tail adds one subtraction from a cached sum of the embedding table.</p>
+</div>
+<div class="col grow">
+<table>
+<tr class="head"><th style="width:40%;">GPQA-Diamond, 594 answers</th><th style="width:20%;">accuracy</th><th style="width:20%;">cut off</th><th style="width:20%;">sampler</th></tr>
+<tr><td>Stock</td><td>65.0%</td><td>3</td><td>1.0×</td></tr>
+<tr><td>Exact top-k, renorm</td><td>62.5%</td><td>28</td><td>2.3×</td></tr>
+<tr class="hi"><td><b>Exact top-k, tail kept</b></td><td><b>65.3%</b></td><td><b>6</b></td><td><b>2.1×</b></td></tr>
+</table>
+<p class="note" style="margin-top:8px;">Paired against stock: 42 vs 44 questions only one of them got right (p = 0.91). Plain top-k with the tail kept: also 65.3%, 4 cut off, 1.7×.</p>
+</div>
+</div>
+<p class="foot">1 × A100 FP8, thinking mode off, 2,048-token limit · lift notebook · GSM8K (repeats_tail): +6–8% throughput, same steps as stock, 96.3% accuracy</p>
+<aside>Open: "The cause was how we handled the tail of the probability."
+• The first hint gave the tail's probability to the top 64, so the model looked more confident than it was.
+• Fix: keep the top 64 at their true weights and spread the tail evenly. One subtraction from a cached sum.
+• GPQA: 65.3% vs stock 65.0%. Cut-offs 28 to 6. Paired split 42 vs 44 (p = 0.91).
+• No extra denoising steps, and on GSM8K it keeps a 6-8% throughput gain.
+• Nice link: "tail spread evenly" is exactly the upper entropy bound from Approach 1.
+Transition: "To conclude."</aside>
+</section>

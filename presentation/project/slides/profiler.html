@@ -1,0 +1,29 @@
+<section id="profiler">
+<p class="eyebrow">RESULTS · PYTORCH PROFILER</p>
+<h2>The profiler shows exactly where the time is saved</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="grow">
+<table>
+<tr class="head"><th style="width:46%;">GPU ms per engine step</th><th style="width:18%;">stock</th><th style="width:18%;">exact top-k</th><th style="width:18%;">change</th></tr>
+<tr class="hi"><td>Dense matmuls (incl. hint matmul)</td><td>80.3</td><td>66.7</td><td>−13.6</td></tr>
+<tr class="hi"><td>Sampler statistics pass</td><td>11.2</td><td>4.0</td><td>−7.2</td></tr>
+<tr><td>Hint via embedding_bag (ours)</td><td>–</td><td>1.5</td><td>+1.5</td></tr>
+<tr><td>MoE</td><td>64.1</td><td>63.8</td><td>≈ 0</td></tr>
+<tr><td>Attention</td><td>21.5</td><td>21.5</td><td>≈ 0</td></tr>
+<tr><td><b>Total GPU kernel time</b></td><td>200.5</td><td>179.6</td><td>−10%</td></tr>
+</table>
+</div>
+<div class="col" style="width:460px;">
+<div class="stat"><p class="big">15.4%</p><p class="big-label">stock’s sampling share of GPU time (8.5% with top-k)</p></div>
+<div class="stat"><p class="big">−16%</p><p class="big-label">GPU time per request-step (24.0 → 20.2 ms)</p></div>
+</div>
+</div>
+<p class="foot">1 × A100 FP8, concurrency 16, mean of two profiled runs · our analogue of the paper’s Figure 11</p>
+<aside>Open: "PyTorch's profiler, inside vLLM, at concurrency 16."
+• Dense matmuls drop 13.6 ms per engine step: the hint matmul is gone.
+• The statistics pass drops from 11.2 to 4.0 ms.
+• Our embedding lookup adds only 1.5 ms.
+• MoE and attention do not move, so the measurement is clean.
+• Sampling share of GPU time: 15.4% to 8.5%. GPU time per request-step: down 16%.
+Transition: "What does that do to throughput?"</aside>
+</section>

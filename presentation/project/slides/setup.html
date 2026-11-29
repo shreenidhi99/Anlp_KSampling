@@ -1,0 +1,27 @@
+<section id="setup">
+<p class="eyebrow">EVALUATION</p>
+<h2>Setup and metrics</h2>
+<div class="row">
+<div class="col" style="width:640px;">
+<div class="card" style="flex:none;"><h3>Main setting</h3><p>1 × A100 40 GB, FP8 weights (closest to the paper’s 1 × H100 FP8), vLLM 0.31.0, GSM8K traffic at 4–16 concurrent requests.</p></div>
+<div class="card" style="flex:none;"><h3>Secondary</h3><p>2 × A100 on one socket, bf16, the model split across GPUs.</p></div>
+</div>
+<div class="grow">
+<table>
+<tr class="head"><th style="width:38%;">Metric</th><th style="width:62%;">How we measured it</th></tr>
+<tr><td>Decision agreement</td><td>Same logits, full vs certified (target 100%)</td></tr>
+<tr><td>Refinement rate</td><td>Slots needing the full fallback</td></tr>
+<tr><td>Sampler time</td><td>CUDA events per request-step, plus PyTorch profiler</td></tr>
+<tr><td>Throughput (TPS)</td><td>Output tokens per second, 3 paired repeats</td></tr>
+<tr><td>Memory</td><td>Sampler’s peak above baseline</td></tr>
+<tr><td>Task score</td><td>GSM8K, GPQA-Diamond, paired tests</td></tr>
+</table>
+</div>
+</div>
+<aside>Open: "Main setting: one A100 40 GB, FP8 weights, vLLM 0.31.0."
+• Real GSM8K requests through vllm serve at 4-16 concurrent requests, not synthetic batches.
+• Sampler time from CUDA events with no GPU syncs, cross-checked with the PyTorch profiler.
+• Throughput: output tokens per second, 3 paired repeats.
+• Correctness: decision agreement and refinement rate. Quality: GSM8K and GPQA with paired tests.
+Transition: "Results, starting with correctness."</aside>
+</section>

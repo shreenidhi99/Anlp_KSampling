@@ -1,0 +1,26 @@
+<section id="vllmbug" class="dark">
+<p class="eyebrow">SIDE RESULT</p>
+<h2>We found a deadlock in vLLM’s DiffusionGemma sampler</h2>
+<div class="row">
+<div class="col grow">
+<p class="lead">With the model split across GPUs, each GPU sizes its tiles from its own free memory, but every tile ends in an all-reduce.</p>
+<p>Different free memory → different tile counts → mismatched all-reduces → the server hangs, sometimes after a few silently wrong steps.</p>
+<p>Fix: all GPUs use the smallest free memory (one tiny CPU all-reduce per step). Still present on vLLM main; fix and 2-GPU regression test prepared as a PR.</p>
+</div>
+<div class="card" style="max-width:600px;">
+<p class="tag">CONFIRMED, 4 GPUs, NO FIX</p>
+<table>
+<tr class="head"><th style="width:40%;">GPU</th><th style="width:30%;">tiles</th><th style="width:30%;">requests</th></tr>
+<tr><td>0</td><td>1,704</td><td>1,704</td></tr>
+<tr><td>1–3</td><td>1,698</td><td>1,703</td></tr>
+</table>
+<p>Then all four workers stuck inside the tile loop. With the fix: zero hangs, equal counts.</p>
+</div>
+</div>
+<aside>Open: "A side result: a deadlock in stock vLLM's DiffusionGemma sampler."
+• With tensor parallelism, each GPU sizes its tiles from its own free memory, but every tile ends in an all-reduce across GPUs.
+• Different free memory gives different tile counts, so the all-reduces mismatch and the server hangs.
+• We confirmed it: GPU 0 cut 1,704 tiles while GPUs 1-3 cut 1,698, then all four hung.
+• Fix: every GPU uses the smallest free memory. Still on vLLM main; PR and regression test prepared.
+Transition: "Back to the main setting: one GPU."</aside>
+</section>

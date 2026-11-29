@@ -1,0 +1,25 @@
+<section id="approach2">
+<p class="eyebrow">APPROACH 2</p>
+<h2>Top-k self-conditioning: build the hint from 64 tokens, not 262,144</h2>
+<div class="row">
+<div class="col grow">
+<p class="lead">Stock: hint = softmax(logits / T) × E, a 262,144-wide matmul per slot.</p>
+<p class="lead">Ours: hint = Σ over the top 64 of pᵢ × Eᵢ, a 64-row lookup.</p>
+<p style="margin-top:12px;">Almost all the probability sits in the top tokens: at k = 64 the hint differs from stock by about 0.1–0.4%.</p>
+</div>
+<div class="col grow">
+<table>
+<tr class="head"><th style="width:34%;">Variant</th><th style="width:66%;">What changes</th></tr>
+<tr><td><b>top-k hint</b></td><td>Only the hint; commit, stop and sampling stay exactly vLLM’s</td></tr>
+<tr class="hi"><td><b>exact top-k</b></td><td>Also samples from the top 64 (tail drawn with the tail’s probability): same token distribution, no per-logit random numbers</td></tr>
+</table>
+</div>
+</div>
+<p class="foot">Hint error measured against the full hint on real logits (notebooks 07 and 09a)</p>
+<aside>Open: "Approach 2: build the self-conditioning hint from 64 tokens instead of 262,144."
+• Stock: softmax times the full embedding table, a 262k-wide matmul per position.
+• Ours: a weighted sum of just 64 embedding rows.
+• At k = 64 the hint differs from stock by about 0.1-0.4%.
+• Variant 2, exact top-k: also sample from the top 64, or from the tail with the tail's probability. Same token distribution, no random number per logit.
+Transition: "Both run in one fused kernel."</aside>
+</section>

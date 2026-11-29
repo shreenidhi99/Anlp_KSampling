@@ -1,0 +1,18 @@
+<section id="approach1">
+<p class="eyebrow">APPROACH 1</p>
+<h2>Certified top-k entropy: decide from 64 tokens, prove it matches</h2>
+<div class="row" style="align-items:stretch;">
+<div class="step fade-in"><p class="num">1</p><h3>Top-k statistics</h3><p>Compute each slot’s top-64 probabilities and the remaining tail mass.</p></div>
+<div class="step fade-in d1"><p class="num">2</p><h3>Bound the entropy</h3><p>Lowest: the tail is one token. Highest: the tail is spread evenly. The true entropy lies between.</p></div>
+<div class="step fade-in d2"><p class="num">3</p><h3>Apply the commit rule twice</h3><p>With both bounds. Same decision both times: certified identical to the full sampler.</p></div>
+<div class="step fade-in d3"><p class="num">4</p><h3>Fall back</h3><p>Only for slots where the bounds disagree: compute the full 262k entropy.</p></div>
+</div>
+<p class="lead" style="margin-top:56px;">The same idea certifies the stop decision (mean entropy below 0.005). Bounds are computed in float64 and widened by a small padding to cover rounding.</p>
+<aside>Open: "Approach 1: make commit and stop decisions from the top 64 tokens, and prove they are right."
+• From the top-64 probabilities and the leftover tail mass, bound each position's entropy.
+• Lowest: the tail is one token. Highest: the tail is spread evenly.
+• Apply the commit rule (budget 0.1) with both bounds. Same answer both times = certified identical.
+• If the bounds disagree, compute the full entropy for that position only.
+• The stop rule (mean entropy below 0.005) is certified the same way.
+Transition: "Approach 2 targets the hint."</aside>
+</section>

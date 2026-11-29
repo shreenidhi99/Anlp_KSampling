@@ -1,0 +1,22 @@
+<section id="fixes">
+<p class="eyebrow">RESULTS · INSIDE VLLM</p>
+<h2>Inside vLLM the gain first vanished; four fixes recovered it</h2>
+<table>
+<tr class="head"><th style="width:40%;">Stage (exact top-k, 2 GPUs)</th><th style="width:15%;">c = 8</th><th style="width:15%;">c = 16</th><th style="width:30%;">What changed</th></tr>
+<tr><td>Stock vLLM sampler</td><td>2.57</td><td>2.66</td><td>baseline, ms per request-step</td></tr>
+<tr><td>Top-k, as first plugged in</td><td>≈ stock</td><td>≈ stock</td><td>one request per tile</td></tr>
+<tr><td>+ batch all requests in one tile</td><td>1.07</td><td>3.34</td><td>regressed at c ≥ 16</td></tr>
+<tr><td>+ top-k tie-break fix</td><td>1.10</td><td>1.82</td><td>padding rows no longer slow</td></tr>
+<tr class="hi"><td>+ no-copy tiles</td><td>1.26</td><td><b>1.40</b></td><td>peak memory 2.8 → 0.5 GB</td></tr>
+</table>
+<div class="row" style="margin-top:40px;">
+<p style="flex:1;"><b>Why it vanished:</b> vLLM sizes sampler tiles from free GPU memory, about 0.5 GB inside a running server, so the sampler ran one request at a time.</p>
+<p style="flex:1;"><b>Two more traps:</b> padded rows of equal values hit our top-k’s worst case, and mixed tiles made vLLM copy 268 MB of logits per request.</p>
+</div>
+<aside>Open: "When we first plugged it into vLLM, the gain vanished. Four fixes brought it back."
+• vLLM sizes sampler tiles from free GPU memory, about 0.5 GB in a running server, so it ran one request at a time. Fix: batch all requests in one tile.
+• Then c=16 regressed: padding rows are all equal values, our top-k's worst case. Fix: tie-break toward the lower index.
+• Then mixed tiles made vLLM copy 268 MB of logits per request. Fix: cut tiles along contiguous requests. Peak memory 2.8 to 0.5 GB.
+• Lesson: the method was right; the integration was not.
+Transition: "Along the way we found a real bug in vLLM."</aside>
+</section>

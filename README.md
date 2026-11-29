@@ -1,4 +1,4 @@
-The notebooks at a glance (01-10)
+The notebooks at a glance (01-11, then the final vLLM experiments)
 #	Notebook	Needs the model?	GPU	Answers
 01	topk sampling harness	No	1 GPU (T4 or better)	Is sampling expensive, and does top-k fix it?
 02	diffusers smoke test	Yes (bf16, multi-GPU split)	2+ A100s	Does the model run, and does my scheduler reproduce the stock decisions?
@@ -8,9 +8,57 @@ The notebooks at a glance (01-10)
 06	vllm tensor parallel sweep	Yes (bf16)	2 A100s	Where does AR overtake diffusion in real serving?
 07	certified full pipeline	Yes (bf16)	2+ A100s	Commit, stop and self-conditioning patched inside the real diffusers pipeline: exactness (shadow test) and GSM8K
 08	sampler microbenchmark	No (logits + embedding table)	1 A100	vLLM's fused sampler with the full self-conditioning hint vs. a top-k hint: time and memory vs. batch size
-09	vllm end to end	Yes (bf16, vLLM tensor parallel 2)	2 A100s	DiffusionGemma served by vLLM, stock vs. top-k self-conditioning (via dg_topk_plugin): throughput, latency, accuracy, largest batch that fits
+09	vllm end to end	Yes (bf16, vLLM tensor parallel 2 or 4)	2 or 4 A100s	DiffusionGemma served by vLLM, stock vs. top-k self-conditioning (via dg_topk_plugin): throughput, latency, accuracy and peak memory; includes sampler timing and can retain a final stock server until kernel shutdown
 09a	plugin smoke test	No (logits + embedding table)	1 GPU (~5 GB)	The dg_topk plugin inside the installed vLLM: loads via vLLM's plugin loader, identical decisions to vLLM's functions, hint within ~0.1%, constrained steps
-10	profiling	Parts A/B no; Part C yes	1 GPU (A/B), 2+ GPUs (C)	Nsight Compute on the sampler kernels, a noise ablation (random numbers vs logarithms), and vLLM's built-in profiler: the sampler's share of a real denoising step
+10	10_probing (profiling)	Parts A/B no; Part C yes (FP8)	1 GPU each	Nsight Compute on the sampler kernels, a noise ablation (random numbers vs logarithms), and (Part C) vLLM's built-in PyTorch profiler on 1 A100 FP8: GPU time per engine step by kernel category, stock vs exact top-k. 10_probing_partC_only.ipynb is the same Part C without A/B
+11	vla_roll_outs	Yes (DiffusionGemma bf16; Qwen smoke test)	1 idle GPU, then 2 idle A100s	Waits for an idle GPU for a 10-question smoke test, then two idle GPUs for a 200-question DiffusionGemma GSM8K rollout; keeps the final server loaded until kernel shutdown
+09 (VLA)	VLA.ipynb, vla_fixed (09b), vla_fixed2 (09c), vla_passes (09d)	Yes (bf16)	2 or 4 A100s	Earlier vLLM sweeps: crash fixes, tile-deadlock diagnosis and the confirming no-fix run (09c phase C), sampler diagnostics. Superseded by the notebooks below; 09d was never run
+12	diagnostics	Yes (bf16, tensor parallel 2)	2 A100s on one socket	Inside vllm serve: sampler GPU time per request-step (CUDA events), requests per tile, sampling share, stock vs stock_cached vs top-k (one tile, tuned kernel, no-copy tiles) at concurrency 1-32
+13	single_camera_test	Yes (FP8, 1 GPU)	1 A100	The same measurements on the main setting (1 A100, FP8 weights) at concurrency 1-16: sampler 1.9-2.9x faster, sampling share 11-16% -> 5-6%
+14	final_accuracy_test	Yes (FP8, 1 GPU)	1 A100	Full GSM8K test (1,319 questions) for stock, top-k and exact top-k, answers saved per question, paired McNemar comparison
+15	repeats	Yes (FP8, 1 GPU)	1 A100	End-to-end throughput with error bars: 3 repeats x 256 questions at concurrency 8 and 16, ratio to stock paired within each repeat
+16	lift (GPQA-Diamond)	Yes (FP8, 1 GPU)	1 A100	198 questions x 3 samples per config, options shuffled once per question, paired bootstrap comparison; thinking mode off by default (switch THINKING). Keeping the hint's tail (DG_TOPK_SC_TAIL=mean) brings top-k back to stock accuracy (65.3% vs 65.0%)
+17	repeats_tail	Yes (FP8, 1 GPU)	1 A100	Same design as 15 with the tail-kept hint added (topk64_mean, topk64_exact_mean): throughput vs stock and denoising steps per 256 output tokens, to check whether keeping the tail costs extra passes
+
+GPQA-Diamond results (notebook 16, lift; 2026-11-29)
+
+Setup: 198 questions x 3 samples = 594 answers per config, 1 A100, FP8 weights, thinking mode off, 2,048-token answer limit, concurrency 16. Output: runs/gpqa_diamond_fp8_1gpu/answers.csv and stats/<config>/stats_rank0.json.
+
+| Config | Hint tail | Accuracy | Cut off at 2,048 tokens | Accuracy on the 543 answers all configs finished | Paired vs stock (stock-only right / config-only right, McNemar p) | Sampler ms per request-step | Denoising steps per 256 tokens (vLLM counters) |
+|---|---|---|---|---|---|---|---|
+| stock | full softmax | 65.0% | 3 | 64.3% | - | 3.34 | 14.96 |
+| topk64_all | renorm | 62.0% | 24 | 64.1% | 66 / 48, p = 0.11 | 1.86 (1.8x) | 16.27 |
+| topk64_exact_all | renorm | 62.5% | 28 | 64.6% | 57 / 42, p = 0.16 | 1.44 (2.3x) | 15.97 |
+| topk64_mean | mean | 65.3% | 4 | 65.0% | 47 / 49, p = 0.92 | 1.99 (1.7x) | 15.34 |
+| topk64_exact_mean | mean | 65.3% | 6 | 65.2% | 42 / 44, p = 0.91 | 1.62 (2.1x) | 15.04 |
+
+What the hint tail means: the self-conditioning hint is the probability-weighted average of token embeddings. Top-k uses only the 64 most likely tokens, which leaves the rest of the probability (the tail) to handle:
+- renorm: the tail mass is given to the top 64 (each weight divided by their sum). The hint looks more confident than the model was.
+- mean: the top 64 keep their true weights and the tail mass is spread evenly over the other V - 64 embeddings, using a cached sum of the whole embedding table minus the 64 chosen rows (dg_topk_plugin/__init__.py, tail == "mean"). Cost: about 0.15 ms per request-step.
+
+Findings:
+- With renorm, the accuracy gap to stock (about 3 points) comes from answers that never stop (24-28 cut-offs vs 3); on answers that finish, accuracy is the same.
+- Keeping the tail (mean) removes the runaway answers (4-6 cut-offs) and matches stock accuracy, with an even paired split (p > 0.9). The sampler is still 1.7-2.1x faster than stock.
+- Correction (2026-11-29): an earlier estimate said the mean configs take about 25% more denoising steps. That estimate divided the plugin's step counter by the output tokens in answers.csv, but the mean servers also served the interrupted first lift attempt. vLLM's own counters (committed tokens and denoising steps in the server logs) give 14.96 steps per 256 tokens for stock, 16.27 / 15.97 for renorm and 15.34 / 15.04 for mean: keeping the tail costs no extra steps. Throughput is in the repeats_tail section below.
+
+Throughput with the tail-kept hint (notebook 17, repeats_tail; 2026-11-29)
+
+Setup: same as notebook 15: 1 A100, FP8, GSM8K, 3 repeats x 256 different questions, concurrency 8 and 16, config order rotated, fresh server per (repeat, config). Output: runs/throughput_repeats_tail_fp8_1gpu/runs.csv. The repeat-2 stock server failed to start (another job took the GPU: 22 of 39.5 GiB free), so ratios below are paired over repeats 0 and 1; rerunning the run cell fills in that one run.
+
+| Config | Hint tail | tok/s c=8 | tok/s c=16 | vs stock c=8 (r0, r1) | vs stock c=16 (r0, r1) | Sampler ms per request-step (c=16) | Steps per 256 tokens (c=16) |
+|---|---|---|---|---|---|---|---|
+| stock | full | 789 | 796 | - | - | 3.85 | 13.48 |
+| topk64_all | renorm | 835 | 862 | +6.4% (+7.2, +5.5) | +8.0% (+7.0, +8.9) | 1.76 (2.2x) | 13.38 |
+| topk64_exact_all | renorm | 844 | 877 | +8.6% (+8.1, +9.0) | +9.8% (+7.4, +12.2) | 1.29 (3.0x) | 13.40 |
+| topk64_mean | mean | 832 | 837 | +6.9% (+9.6, +4.2) | +6.4% (+7.1, +5.7) | 1.96 (2.0x) | 13.54 |
+| topk64_exact_mean | mean | 851 | 867 | +6.4% (+9.2, +3.6) | +8.3% (+10.0, +6.6) | 1.49 (2.6x) | 13.40 |
+
+Accuracy (pooled, GSM8K): stock 96.0% (1,024 answers), topk64_all 96.2%, topk64_exact_all 96.3%, topk64_mean 96.6%, topk64_exact_mean 96.3% (1,536 answers each).
+
+Findings:
+- Keeping the tail costs no extra denoising steps (13.4-13.5 per 256 tokens for every config, within 1% of stock).
+- The tail-kept exact top-k keeps the throughput gain: +6-8% over stock, against +9-10% for exact top-k with renorm. The difference is the extra ~0.2 ms of the tail term (sampler 1.49 vs 1.29 ms) and run-to-run noise (2 paired repeats).
+- With the GPQA result, exact top-k with the tail kept (topk64_exact_mean) is the recommended setting: stock accuracy on GSM8K and GPQA, 2.1-2.6x faster sampler, +6-8% throughput.
 
 01: topk sampling harness
 

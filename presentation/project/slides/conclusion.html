@@ -1,0 +1,28 @@
+<section id="conclusion" class="dark">
+<p class="eyebrow">CONCLUSIONS</p>
+<h2>Decisions from 64 tokens are exact, and the hint from 64 tokens is where the speed is</h2>
+<div class="row">
+<div class="col grow">
+<ul>
+<li><b>Certified entropy:</b> commit and stop decided from the top 64 match the full sampler exactly (0 / 400), with the full computation on under 1% of slots.</li>
+<li><b>Top-k hint:</b> inside vLLM, the sampler runs 1.9–2.9× faster and its share drops from 16% to 6%.</li>
+<li>Serving throughput rises 6–10% (6–8% with the tail kept), as the sampling share predicts.</li>
+<li>Accuracy is unchanged on math and science once the hint keeps its tail (GSM8K 95.5–96.1%, GPQA 65.3% vs 65.0%).</li>
+<li>Along the way: a tensor-parallel deadlock in vLLM, with a fix ready to upstream.</li>
+</ul>
+</div>
+<div class="card" style="max-width:600px;">
+<p class="tag">NEXT</p>
+<p>Fuse the tail term into the kernel to recover the last ~0.2 ms of the tail-kept hint.</p>
+<p>Gain at batch size 1; GPQA in thinking mode; longer-output workloads.</p>
+<p>Upstream the deadlock fix, then the kernel as a fast path for vLLM’s own top-k.</p>
+</div>
+</div>
+<aside>Open: "Both parts of the proposal hold up."
+• Certified entropy: decisions from 64 tokens are provably identical, with the fallback on under 1% of positions.
+• Top-k hint: the sampler is 1.9-2.9x faster in serving; its share drops from 16% to 6%.
+• Throughput +6-10%, as the share predicts. Accuracy unchanged on math and science with the tail kept.
+• Plus a vLLM deadlock found and a fix ready.
+• Next: fuse the tail term, measure batch 1 and thinking mode, upstream the fix and the kernel.
+Close: "Thank you. Happy to take questions."</aside>
+</section>

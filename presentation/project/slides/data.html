@@ -1,0 +1,20 @@
+<section id="data">
+<p class="eyebrow">DATA</p>
+<h2>No training data: frozen weights, evaluated on reasoning benchmarks</h2>
+<table>
+<tr class="head"><th style="width:28%;">Dataset</th><th style="width:12%;">Size</th><th style="width:20%;">Task</th><th style="width:16%;">Paper score</th><th style="width:24%;">Our status</th></tr>
+<tr><td>GSM8K test</td><td>1,319</td><td>Math reasoning</td><td>96.3%</td><td>Full test set, paired</td></tr>
+<tr><td>GPQA-Diamond</td><td>198</td><td>Science QA</td><td>73.2%</td><td>198 × 3 samples, paired</td></tr>
+<tr><td>HumanEval</td><td>164</td><td>Python code</td><td>94.5%</td><td>Skipped (optional)</td></tr>
+</table>
+<p class="lead" style="margin-top:56px;">Both methods run at inference time, so every comparison uses the same checkpoint, the same prompts and the same questions.</p>
+<p class="note" style="margin-top:24px;">HumanEval was optional; scoring it executes model-generated code, which needs a sandbox. Paper scores are in thinking mode; ours run without it.</p>
+<p class="foot">Model: google/diffusiongemma-26B-A4B-it · Paper scores from the DiffusionGemma technical report</p>
+<aside>Open: "No training. Frozen weights, evaluated on reasoning benchmarks."
+• GSM8K: the full 1,319-question test set.
+• GPQA-Diamond: 198 science questions, 3 samples each = 594 answers per setting.
+• HumanEval was optional and needs a code sandbox, so we skipped it.
+• Every comparison is paired: same checkpoint, same prompts, same questions.
+• The paper's scores are in thinking mode; ours run without it, so compare ours to our own stock, not to the paper.
+Transition: "Now the two approaches."</aside>
+</section>

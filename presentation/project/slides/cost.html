@@ -1,0 +1,27 @@
+<section id="cost">
+<p class="eyebrow">MOTIVATION</p>
+<h2>Where the sampler’s time goes</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="col grow">
+<div class="bar-wrap">
+<div class="bar-line"><p class="bar-name">Hint matmul (softmax × E)</p><div class="bar orange" style="width:620px;"></div><p class="bar-val">27.0 ms</p></div>
+<div class="bar-line"><p class="bar-name">Statistics pass</p><div class="bar" style="width:310px;"></div><p class="bar-val">13.5 ms</p></div>
+<div class="bar-line"><p class="bar-name">Writing the softmax</p><div class="bar" style="width:62px;"></div><p class="bar-val">2.7 ms</p></div>
+</div>
+<p class="note" style="margin-top:28px;">vLLM 0.31.0’s fused sampler, batch of 16 requests, one A100, real DiffusionGemma logits: 43.7 ms per step in total</p>
+</div>
+<div class="card" style="max-width:640px;">
+<h3>Three jobs per slot, per step</h3>
+<p><b>Statistics:</b> argmax, a sample and the entropy over all 262,144 tokens decide what to commit and when to stop.</p>
+<p><b>Self-conditioning hint:</b> the full softmax times the 262,144 × 2,816 embedding table, fed into the next step.</p>
+<p>The hint is the largest cost, and it grows with batch size.</p>
+</div>
+</div>
+<p class="foot">Source: our notebook 08 microbenchmark</p>
+<aside>Open: "We timed vLLM's own fused sampler on real logits, 16 requests on one A100."
+• 43.7 ms per step in total.
+• Two thirds, 27 ms, is the self-conditioning hint: the full softmax times the 262k x 2,816 embedding table.
+• 13.5 ms is the statistics pass: argmax, sample, entropy. Mostly the cost of one random number per logit.
+• Takeaway: the hint is the biggest target, and it grows with batch size.
+Transition: "What have others done about this?"</aside>
+</section>

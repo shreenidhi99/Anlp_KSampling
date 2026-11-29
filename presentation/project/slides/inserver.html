@@ -1,0 +1,26 @@
+<section id="inserver">
+<p class="eyebrow">RESULTS · INSIDE VLLM, 1 × A100 FP8</p>
+<h2>In real serving the sampler is 1.9–2.9× faster, more so at higher batch</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="grow">
+<table>
+<tr class="head"><th style="width:22%;">Concurrency</th><th style="width:26%;">stock (ms / req)</th><th style="width:26%;">exact top-k</th><th style="width:26%;">sampling share</th></tr>
+<tr><td>4</td><td>2.98</td><td>1.54 (1.9×)</td><td>11% → 6%</td></tr>
+<tr><td>8</td><td>3.09</td><td>1.14 (2.7×)</td><td>13% → 5%</td></tr>
+<tr class="hi"><td>16</td><td>3.79</td><td><b>1.31 (2.9×)</b></td><td><b>16% → 6%</b></td></tr>
+</table>
+<p class="note" style="margin-top:24px;">Sampler GPU time per request-step (CUDA events). Against stock’s best case: still 1.8–2.6× faster.</p>
+</div>
+<div class="col" style="width:520px;">
+<div class="stat"><p class="big">2.9×</p><p class="big-label">faster sampler at 16 concurrent requests</p></div>
+<div class="stat"><p class="big">16% → 6%</p><p class="big-label">of each serving step spent sampling</p></div>
+</div>
+</div>
+<p class="foot">GSM8K traffic through vllm serve · FP8 weights · single_camera_test notebook</p>
+<aside>Open: "In real serving on one A100, the sampler is 1.9-2.9x faster."
+• Concurrency 4: 1.9x. Concurrency 16: 2.9x.
+• The sampler's share of each step drops from 16% to 6%.
+• Still 1.8-2.6x faster than stock's best case.
+• The share grows with batch size, the trend the paper describes, and our speed-up grows with it.
+Transition: "The profiler shows where the time is saved."</aside>
+</section>
